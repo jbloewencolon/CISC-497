@@ -82,15 +82,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
     <div>
       <section class="level">
         <h2>Tutorials: the same rule for everyone</h2>
-        <p class="sub">You may miss two with no penalty. Each absence after that lowers your grade one step, but not below a D. Fewer than 8 of 12 completed is an F.</p>
-        <div class="stepper" role="group" aria-label="Tutorials completed">
-          <span>Tutorials completed by the end of term</span>
-          <button type="button" id="tutMinus" aria-label="One fewer tutorial completed">−</button>
-          <output id="tut" aria-live="polite">10 of 12</output>
-          <button type="button" id="tutPlus" aria-label="One more tutorial completed">+</button>
+        <p class="sub">You may miss two with no penalty. Each absence after that lowers your grade one step. There is no lower limit.</p>
+        <div class="stepper" role="group" aria-label="Tutorials missed">
+          <span>Tutorials missed by the end of term</span>
+          <button type="button" id="tutMinus" aria-label="One fewer tutorial missed">−</button>
+          <output id="tut" aria-live="polite">0 of 12</output>
+          <button type="button" id="tutPlus" aria-label="One more tutorial missed">+</button>
         </div>
         <p class="effect" id="effect"></p>
-        <p class="sub" style="margin-top:8px">Count tutorials you completed (not ones where you were marked absent for arriving late) and any verified or protected absences you arranged with the instructor (verified consideration, a QSAS accommodation, or a religious observance). If you added the course late, also count the first tutorial you missed before you enrolled.</p>
+        <p class="sub" style="margin-top:8px">Count every tutorial you missed, and any where you were marked absent for arriving late. Do not count verified or protected absences you arranged with the instructor (verified consideration, a QSAS accommodation, or a religious observance). If you added the course late, do not count the first tutorial you missed before you enrolled.</p>
       </section>
 
       <section class="level">
@@ -127,7 +127,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
         <div class="stair"><span>A</span><div class="fill" id="fillA"></div><small id="cntA"></small></div>
       </div>
       <div class="next" id="next"></div>
-      <p class="fine">Minus: one item (a written piece or a team project) short of a level. Plus: a level complete and a Watch Party organized or attended. Each tutorial absence after the second lowers the grade one step, but not below a D. Fewer than 8 tutorials completed is an F. No Final Self-Assessment drops the grade one step. This calculator follows the Grade Map; your official record is on OnQ.</p>
+      <p class="fine">Minus: one item (a written piece or a team project) short of a level. Plus: a level complete and a Watch Party organized or attended. Each tutorial absence after the second lowers the grade one step, with no lower limit. No Final Self-Assessment drops the grade one step. This calculator follows the Grade Map; your official record is on OnQ.</p>
     </aside>
   </div>
 </div>
@@ -135,15 +135,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 <script>
 (function () {
   var LADDER = ['F', 'D', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
-  var TOTAL = 12, FREE = 2, PASS = 8;
-  var tut = 10;
+  var TOTAL = 12, FREE = 2;
+  var missed = 0;
   var $ = function (id) { return document.getElementById(id); };
   var wBoxes = Array.prototype.slice.call(document.querySelectorAll('.w'));
   var pBoxes = Array.prototype.slice.call(document.querySelectorAll('.p'));
 
   function read() {
     return {
-      tut: tut,
+      missed: missed,
       fsa: $('fsa').checked,
       W: wBoxes.filter(function (b) { return b.checked; }).length,
       P: pBoxes.filter(function (b) { return b.checked; }).length,
@@ -161,7 +161,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
   }
   function missing(arr) { return arr.filter(function (x) { return !x; }).length; }
   // Absences beyond the free ones; each lowers the grade one step
-  function extraAbsences(s) { return Math.max(0, TOTAL - s.tut - FREE); }
+  function extraAbsences(s) { return Math.max(0, s.missed - FREE); }
+
+  function steps(n) { return n + (n === 1 ? ' step' : ' steps'); }
 
   function baseGrade(s) {
     var it = items(s);
@@ -173,25 +175,22 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
     if (mB === 1) return { g: 'B-', why: 'One item short of Level B.' };
     if (mC === 0) return { g: s.wp ? 'C+' : 'C', why: 'Level C complete' + plus };
     if (mC === 1) return { g: 'C-', why: 'One item short of Level C.' };
-    return { g: 'D', why: 'Safety net: at least 8 tutorials completed.' };
+    return { g: 'D', why: 'More than one item short of Level C.' };
   }
 
   function grade(s) {
-    if (s.tut < PASS) return { g: 'F', why: 'Fewer than 8 tutorials completed: you cannot pass, even if every other piece is done.' };
     var r = baseGrade(s), i = LADDER.indexOf(r.g), why = r.why;
-    var after = Math.max(LADDER.indexOf('D'), i - extraAbsences(s));
-    if (after < i) why += ' Lowered ' + (i - after === 1 ? 'one step' : 'two steps') + ' for absences after the second.';
-    if (!s.fsa) { after -= 1; why += ' Dropped one step: the Final Self-Assessment is not done.'; }
+    var after = Math.max(0, i - extraAbsences(s));
+    if (after < i) why += ' Lowered ' + steps(i - after) + ' for absences after the second.';
+    if (!s.fsa) { after = Math.max(0, after - 1); why += ' Dropped one step: the Final Self-Assessment is not done.'; }
     return { g: LADDER[after], why: why };
   }
 
   function tutorialEffect(s) {
-    var missed = TOTAL - s.tut;
-    var m = missed + (missed === 1 ? ' absence: ' : ' absences: ');
-    if (s.tut < PASS) return m + 'below the 8 needed to pass.';
+    var m = s.missed + (s.missed === 1 ? ' absence: ' : ' absences: ');
     var x = extraAbsences(s);
     if (!x) return m + 'no penalty.';
-    return m + (x === 1 ? 'one step' : 'two steps') + ' lower.';
+    return m + steps(x) + ' lower.';
   }
 
   function suggestions(s) {
@@ -203,7 +202,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
       if (LADDER.indexOf(g) > base) opts.push({ label: label, g: g });
     }
     if (!s.fsa) tryOpt('Submit the Final Self-Assessment', function (t) { t.fsa = true; });
-    if (s.tut < TOTAL) tryOpt('Complete one more tutorial', function (t) { t.tut += 1; });
+    if (s.missed > FREE) tryOpt('Miss one fewer tutorial', function (t) { t.missed -= 1; });
     if (s.W < 4) tryOpt('Complete another written piece', function (t) { t.W += 1; });
     if (s.P < 2) tryOpt(s.P === 0 ? 'Complete a team project (Impact Assessment or Anatomy)' : 'Complete the other team project', function (t) { t.P += 1; });
     if (!s.wp) tryOpt('Organize or attend a Matrix Watch Party', function (t) { t.wp = true; });
@@ -213,7 +212,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 
   function render() {
     var s = read();
-    $('tut').textContent = s.tut + ' of 12';
+    $('tut').textContent = s.missed + ' of 12';
     $('effect').textContent = tutorialEffect(s);
     var r = grade(s);
     $('grade').textContent = r.g;
@@ -235,8 +234,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
     }
   }
 
-  $('tutMinus').addEventListener('click', function () { if (tut > 0) { tut--; render(); } });
-  $('tutPlus').addEventListener('click', function () { if (tut < TOTAL) { tut++; render(); } });
+  $('tutMinus').addEventListener('click', function () { if (missed > 0) { missed--; render(); } });
+  $('tutPlus').addEventListener('click', function () { if (missed < TOTAL) { missed++; render(); } });
   document.querySelectorAll('input').forEach(function (i) { i.addEventListener('change', render); });
   render();
 })();
